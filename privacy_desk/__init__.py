@@ -45,6 +45,21 @@ from .scenarios import (
     run_preagreed,
 )
 from .session import Session
+from .intake import (
+    PaperReport,
+    ExposureWindow,
+    Material,
+    SubmissionRecord,
+    IntakeReceipt,
+    RetroDesk,
+    IntakeDesk,
+    IntakeError,
+    GROUP,
+    INDIVIDUAL,
+    run_vault_drill,
+    run_acceptance_flow,
+    run_recall_demo,
+)
 
 __all__ = [
     "Constraint",
@@ -71,6 +86,19 @@ __all__ = [
     "run_late_discovery",
     "run_correction_demo",
     "run_generic_week",
+    "PaperReport",
+    "ExposureWindow",
+    "Material",
+    "SubmissionRecord",
+    "IntakeReceipt",
+    "RetroDesk",
+    "IntakeDesk",
+    "IntakeError",
+    "GROUP",
+    "INDIVIDUAL",
+    "run_vault_drill",
+    "run_acceptance_flow",
+    "run_recall_demo",
 ]
 
 __version__ = "1.0.0"

@@ -39,6 +39,11 @@ def _sign(payload: Mapping) -> str:
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()[:16]
 
 
+def signature_of(payload: Mapping) -> str:
+    """Public entry to the desk's content-signature scheme."""
+    return _sign(payload)
+
+
 @dataclass(frozen=True)
 class Constraint:
     """A single public statement about the sum of answers over ``covers``.

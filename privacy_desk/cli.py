@@ -48,6 +48,13 @@ from .scenarios import (
     run_late_discovery,
     run_preagreed,
 )
+from .intake import (
+    GROUP,
+    INDIVIDUAL,
+    run_acceptance_flow,
+    run_recall_demo,
+    run_vault_drill,
+)
 from .session import Session
 
 
@@ -171,6 +178,16 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_intake_demo(args: argparse.Namespace) -> int:
+    blocks: List[str] = []
+    for policy in (GROUP, INDIVIDUAL):
+        blocks.append(run_vault_drill(policy).render())
+    blocks.append(run_acceptance_flow().render())
+    blocks.append(run_recall_demo().render())
+    print("\n\n".join(blocks))
+    return 0
+
+
 # -- parser ----------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -218,6 +235,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     dem = sub.add_parser("demo", help="run every worked scenario from the brief")
     dem.set_defaults(func=cmd_demo)
+
+    intake = sub.add_parser(
+        "intake-demo",
+        help="run the retro/intake scenarios (sealed-bin drill, local entry, recall)",
+    )
+    intake.set_defaults(func=cmd_intake_demo)
 
     return p
 

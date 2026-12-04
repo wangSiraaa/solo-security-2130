@@ -165,6 +165,9 @@ python3 -m privacy_desk.cli audit --session sess.json
 
 # replay every worked scenario from the brief
 python3 -m privacy_desk.cli demo
+
+# replay the retro/intake scenarios (sealed-bin drill, local entry, recall)
+python3 -m privacy_desk.cli intake-demo
 ```
 
 `spec.json` shape:
@@ -186,6 +189,84 @@ every public receipt and out of the safety calculus.
 
 ---
 
+## Retro desk & private intake desk (回溯席 / 接案席)
+
+The publishing desk keeps *new* numbers safe.  Two further desks handle a
+complaint about paper that has **already** been circulating:
+
+* `RetroDesk` (回溯席) reconstructs history from **real provenance**, not from
+  the back-dated import time.  Each `PaperReport` carries its edition id
+  (报版号), its actual `mailed_at`, and an optional `recalled_at`; the desk
+  builds the maximal constant-visibility `ExposureWindow`s on which editions
+  actually coexisted outside the building and reuses the same
+  `forced_answers` engine to decide whether a named resident was ever left
+  with only one possible answer.
+  * an edition with `mailed=False` is a test draft (试稿): it never appears in
+    any window and can prove no exposure, however strong its content;
+  * a recall ends an edition's public interval but cannot erase the interval
+    that already happened — `run_recall_demo` shows the exposure staying on
+    the resident's record after the paper is taken back.
+* `IntakeDesk` (接案席) holds the three authorities the brief names — the
+  resident's own consent, the handler-recusal list, and the sealed-bin stock
+  (`密封格`) — performs the physical evidence hand-over, and issues a case
+  number (`AN-…`) the resident alone can use (`lookup_case`,
+  `material_basis`).  A third party is refused rather than told the case
+  exists, and `public_notice()` names no resident, bin or answer.
+
+Exactly one landing policy is in force at the counter, selectable per desk:
+
+| policy | what happens | the traded cost |
+|---|---|---|
+| `GROUP` | one event is handed over as a whole bundle into one bin for an independent reviewer | a late member holds up confirmation of the whole group |
+| `INDIVIDUAL` | any resident whose own set is complete is filed immediately | every material occupies its own bin; the exposure basis is traced back per material |
+
+`run_vault_drill(GROUP)` / `run_vault_drill(INDIVIDUAL)` replay the shift with
+one empty sealed bin: 甲 arrives complete at slot 2, 丙 (a separate, qualified
+event) slightly later at slot 2, and 乙's required copy only at slot 4.
+
+* **group**: 甲 waits for 乙; 丙's complete event takes the only bin at slot 2;
+  when 乙 arrives at slot 4 the 甲/乙 bundle is complete but no bin remains, so
+  both stay deferred.  Vault: one bin holding 丙's material only.
+* **individual**: 甲 takes the only bin at slot 2 and is filed immediately;
+  丙 and then 乙 are both deferred for lack of an isolated bin.  Vault: one bin
+  holding 甲's material only.
+
+`run_acceptance_flow()` runs the local-entry sequence with a fresh person and
+two editions: an ordinary single complaint is really sealed and privately
+queryable once consent/recusal/bin all hold; turning the second edition into
+an unmailed draft changes no window (and turning both into drafts flips the
+exposure conclusion to none); restoring mailing while making the sole handler
+recuse leaves the upstream exposure conclusion intact but refuses the
+hand-over, so the vault stays empty.
+
+```python
+from privacy_desk import RetroDesk, IntakeDesk, PaperReport, GROUP, INDIVIDUAL
+from privacy_desk.model import Constraint, WeekConfig
+
+cfg = WeekConfig(week_id="R", households=("丁",), groups={"丁版": ("丁",)})
+retro = RetroDesk(cfg)
+retro.register_mailed(report_id="报版-C1",
+                      constraint=Constraint.exact(("丁",), 1), mailed_at=1)
+retro.register_draft(report_id="试稿-X",
+                     constraint=Constraint.exact(("丁",), 1))  # never public
+retro.is_exposed("丁")          # True -- rests on the real mailed C1 alone
+
+desk = IntakeDesk(retro, sealed_bins=1, policy=INDIVIDUAL)
+desk.register_event("E-丁", ("丁",))
+desk.grant_consent("丁", "E-丁")
+rec = desk.submit(resident="丁", event_id="E-丁", arrived_at=2,
+                  materials=[("报版-C1", "丁本人证物")])
+receipt = desk.lookup_case(case_number=rec.case_number, requester="丁")
+```
+
+Replay it all from the command line:
+
+```bash
+python3 -m privacy_desk.cli intake-demo
+```
+
+---
+
 ## Layout
 
 ```
@@ -195,6 +276,7 @@ privacy_desk/
   ledger.py      append-only public receipts + audit notes
   publisher.py   publishing desk (arrival + pre-agreed policies)
   booking.py     repair booking desk (exact receipts only, reschedule)
+  intake.py      retro desk (real mailing windows) + private intake desk
   session.py     persistent reviewer/worker hand-off (JSON)
   scenarios.py   every worked replay from the brief
   cli.py         command-line peer
